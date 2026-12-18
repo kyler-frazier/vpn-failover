@@ -2,8 +2,8 @@
 server, back up, daemon stopped). Each is a URL in a file (`debug_webhook_file`,
 `alert_webhook_file`). `webhook_format` picks the body:
 
-  discord (default)  {"content": "<tag>**<prefix>**: <text>"}
-  slack              {"text": "<tag>*<prefix>*: <text>"}
+  discord (default)  {"content": "<tag>**<prefix>**: <text>", "allowed_mentions": {"parse": []}}
+  slack              {"text": "<tag>*<prefix>*: <text>"}, with &, < and > escaped
   json               {"kind": "debug|alert", "prefix": "<prefix>", "text": "<text>"}
 """
 import json
@@ -18,13 +18,20 @@ MAX_LEN = 1900
 
 def body(fmt, kind, prefix, text):
     tag = "\U0001F534 " if kind == "alert" else ""
+    # Messages quote names from the network and outside tools, so neither format may turn them
+    # into @everyone, @here, user or role pings.
     if fmt == "discord":
-        return {"content": f"{tag}**{prefix}**: {text}"[:MAX_LEN]}
+        return {"content": f"{tag}**{prefix}**: {text}"[:MAX_LEN], "allowed_mentions": {"parse": []}}
     if fmt == "slack":
-        return {"text": f"{tag}*{prefix}*: {text}"[:MAX_LEN]}
+        return {"text": _slack_escape(f"{tag}*{prefix}*: {text}"[:MAX_LEN])}
     if fmt == "json":
         return {"kind": kind, "prefix": prefix, "text": text}
     raise ValueError(f"webhook_format must be one of {FORMATS}, not {fmt!r}")
+
+
+def _slack_escape(text):
+    """Slack's control characters, so <!channel> or <@U123> in a message is shown, not run."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def post(cfg, kind, text):

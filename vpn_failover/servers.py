@@ -52,7 +52,11 @@ def cmd_servers(cfg):
     """Download the provider's server list and keep the groups named in the config."""
     prov = providers.get(cfg["provider"])
     url = cfg["servers_url"]
-    data = util.get_json(url, timeout=60)
+    try:
+        data = util.get_json(url, timeout=60, allow_http=cfg.get("servers_url_allow_http", False),
+                             key="servers_url_allow_http")
+    except ValueError as e:
+        raise SystemExit(f"servers: {e}") from None
     out = build_servers(cfg, prov, data, url)
     util.write_json(util.path(cfg, "servers.json"), out)
 

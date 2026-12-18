@@ -15,12 +15,23 @@ from vpn_failover import notify, util  # noqa: E402
 
 class Body(unittest.TestCase):
     def test_discord(self):
-        self.assertEqual(notify.body("discord", "debug", "p", "hi"), {"content": "**p**: hi"})
-        self.assertEqual(notify.body("discord", "alert", "p", "hi"), {"content": "\U0001F534 **p**: hi"})
+        none = {"parse": []}
+        self.assertEqual(notify.body("discord", "debug", "p", "hi"),
+                         {"content": "**p**: hi", "allowed_mentions": none})
+        self.assertEqual(notify.body("discord", "alert", "p", "hi"),
+                         {"content": "\U0001F534 **p**: hi", "allowed_mentions": none})
+
+    def test_discord_never_pings(self):
+        b = notify.body("discord", "alert", "p", "@everyone <@123> <@&456> @here")
+        self.assertEqual(b["allowed_mentions"], {"parse": []})
 
     def test_slack(self):
         self.assertEqual(notify.body("slack", "debug", "p", "hi"), {"text": "*p*: hi"})
         self.assertEqual(notify.body("slack", "alert", "p", "hi"), {"text": "\U0001F534 *p*: hi"})
+
+    def test_slack_escapes_mentions(self):
+        self.assertEqual(notify.body("slack", "debug", "p", "<!channel> <@U1> a&b")["text"],
+                         "*p*: &lt;!channel&gt; &lt;@U1&gt; a&amp;b")
 
     def test_json(self):
         self.assertEqual(notify.body("json", "alert", "p", "x" * 3000),
@@ -62,6 +73,11 @@ class Post(unittest.TestCase):
         self.assertEqual(cmd[-1], "https://hooks.example.com/abc")
         self.assertEqual(json.loads(cmd[cmd.index("-d") + 1]), {"text": "\U0001F534 *box*: down"})
         self.assertNotIn("--resolve", cmd)
+
+    def test_discord_post_disables_mentions(self):
+        notify.post({"alert_webhook_file": self.hook}, "alert", "@everyone down")
+        cmd = self.runs[0]
+        self.assertEqual(json.loads(cmd[cmd.index("-d") + 1])["allowed_mentions"], {"parse": []})
 
     def test_webhook_dns_pins_host(self):
         stub = StubSh([(("dig",), 0, "192.0.2.10\n")])

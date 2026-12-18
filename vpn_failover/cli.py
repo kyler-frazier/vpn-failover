@@ -50,7 +50,9 @@ def cmd_fetch(cfg):
     got = {}
     for name in ("servers.json", "ranking.json", "checks.json"):
         try:
-            got[name] = servers.check_fetched(name, util.get_json(f"{base}/{name}", timeout=20))
+            data = util.get_json(f"{base}/{name}", timeout=20, allow_http=cfg.get("fetch_url_allow_http", False),
+                                 key="fetch_url_allow_http")
+            got[name] = servers.check_fetched(name, data)
         except ValueError as e:
             raise SystemExit(f"fetch: {e}") from None
     for name, data in got.items():
@@ -82,7 +84,12 @@ def main(argv=None):
     if cmd in simple:
         simple[cmd](config.load())
     elif cmd == "run" and len(argv) == 2:
-        Instance(config.load(), argv[1]).run()
+        inst = Instance(config.load(), argv[1])
+        missing = util.missing_caps(inst.drv.CAPS)
+        if missing:
+            raise SystemExit(f"run {argv[1]}: missing capabilities {' '.join(missing)}; allow them in the "
+                             "unit's CapabilityBoundingSet= (README: systemd sandbox)")
+        inst.run()
     elif cmd == "alert" and len(argv) == 2:
         notify.post(config.load(), "alert", argv[1])
     else:

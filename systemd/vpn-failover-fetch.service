@@ -5,3 +5,27 @@ Description=vpn-failover: copy the checker's results from the host that runs the
 Type=oneshot
 ExecStart=/usr/local/sbin/vpn-failover fetch
 TimeoutStartSec=1min
+
+# Sandbox: only downloads and writes the state directory, so no capabilities at all.
+CapabilityBoundingSet=
+StateDirectory=vpn-failover
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

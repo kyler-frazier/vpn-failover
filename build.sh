@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p dist
-cp -r vpn_failover "$stage/"
+cp -R vpn_failover "$stage/"
 find "$stage" -name __pycache__ -type d -prune -exec rm -rf {} +
 printf 'from vpn_failover.cli import main\nmain()\n' > "$stage/__main__.py"
 python3 -m zipapp "$stage" -o dist/vpn-failover.pyz -p "/usr/bin/env python3"

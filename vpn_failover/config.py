@@ -60,6 +60,10 @@ def normalize(raw):
         cfg["gateway"] = prov.gateway
     if not cfg.get("servers_url"):
         cfg["servers_url"] = prov.servers_url
+    for k in ("servers_url_allow_http", "fetch_url_allow_http"):
+        cfg.setdefault(k, False)
+        if not isinstance(cfg[k], bool):
+            raise SystemExit(f"{k} must be true or false, not {cfg[k]!r}")
     cfg.setdefault("webhook_format", "discord")
     if cfg["webhook_format"] not in notify.FORMATS:
         raise SystemExit(f"webhook_format must be one of {notify.FORMATS}, not {cfg['webhook_format']!r}")

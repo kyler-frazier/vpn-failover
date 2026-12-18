@@ -5,3 +5,27 @@ Description=Alert that %i stopped
 Type=oneshot
 # _SYSTEMD_UNIT= picks the program's own last line, not systemd's messages about the unit
 ExecStart=/bin/sh -c '/usr/local/sbin/vpn-failover alert "%i stopped: $(journalctl _SYSTEMD_UNIT=$(systemctl show -p Id --value %i) -n 1 -o cat --no-pager)"'
+
+# Sandbox: reads the journal, asks systemd over D-Bus and posts the alert; no capabilities.
+CapabilityBoundingSet=
+StateDirectory=vpn-failover
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

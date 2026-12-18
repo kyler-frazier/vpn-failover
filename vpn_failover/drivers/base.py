@@ -12,6 +12,9 @@ class Driver:
     # fills these in. Keys in REQUIRED must be given.
     DEFAULTS = {}
     REQUIRED = ()
+    # Capabilities the daemon needs for this driver; `run` refuses to start without them (the
+    # systemd unit's CapabilityBoundingSet= must allow them). wg set: NET_ADMIN; ping -I: NET_RAW.
+    CAPS = ("CAP_NET_ADMIN", "CAP_NET_RAW")
 
     def __init__(self, opts, check):
         """opts: the driver block from the config, with defaults filled in.

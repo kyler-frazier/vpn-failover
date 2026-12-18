@@ -78,8 +78,10 @@ pip install .
 
 Then:
 
-1. Copy `systemd/*` to `/etc/systemd/system/`. The units expect `/usr/local/sbin/vpn-failover`;
-   edit `ExecStart` if yours is elsewhere.
+1. Copy `systemd/*.service` and `systemd/*.timer` to `/etc/systemd/system/`. The units expect
+   `/usr/local/sbin/vpn-failover`; edit `ExecStart` if yours is elsewhere. They are sandboxed;
+   a gluetun instance, the `server_env_file` hook or another `state_dir` need a drop-in (see
+   [systemd sandbox](#systemd-sandbox)).
 2. Write `/etc/vpn-failover/config.json` (start from `config.example.json`). Another path can be
    set with `VPN_FAILOVER_CONFIG`.
 3. Write the checker key file (mode 600; the daemon warns about secret files others can read): line 1 is a WireGuard private key, line 2 the tunnel address that
@@ -96,6 +98,43 @@ uses, so fetch over HTTPS or a network you trust. Every record is validated and 
 changes nothing, but over plain HTTP someone on the path could still send a valid-looking list
 of their own servers; `allow_ips_file` limits the damage.
 
+Downloads (`fetch_url`, `servers_url`) use HTTPS. Plain HTTP is allowed only to a loopback or
+private (RFC 1918) IP address written as a literal, such as `http://192.168.1.10:8080/`, and
+logs a warning on every download. Anything else over HTTP, including a host name, is refused
+unless the source's opt-in key (`fetch_url_allow_http`, `servers_url_allow_http`) is `true`.
+Redirects follow the same rule.
+
+### systemd sandbox
+
+The shipped units run as root but with a narrow sandbox: a read-only file system except the
+state directory (`StateDirectory=vpn-failover`), no access to home directories, a private
+`/tmp`, no new privileges, protected kernel settings, only `AF_UNIX`, `AF_INET`, `AF_INET6` and
+`AF_NETLINK` sockets, and a capability bounding set that holds only what each command needs:
+
+| Unit | Capabilities | Writable | Why |
+|---|---|---|---|
+| `vpn-failover@NAME` (wg driver) | `CAP_NET_ADMIN`, `CAP_NET_RAW` | state dir, `/run/vpn-failover-NAME` | `wg set` changes the peer; `ping -I` binds to the interface. |
+| `vpn-failover@NAME` (gluetun driver) | adds `CAP_SYS_ADMIN`, `CAP_SYS_PTRACE` | same | `nsenter` joins the container's network namespace: `setns()` needs `CAP_SYS_ADMIN`, and the container's processes hold capabilities the daemon lacks, so reading their namespace needs `CAP_SYS_PTRACE`. |
+| `vpn-failover-check`, `vpn-failover-rank` | `CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_SYS_ADMIN` | state dir, `/run` | The checker makes a network namespace (`ip netns` mounts it under `/run/netns`) and a WireGuard interface, and keeps its lock and a short-lived key file in `/run`. |
+| `vpn-failover-fetch`, `vpn-failover-alert@` | none | state dir | Download, read the journal, post a webhook. These also get a system call filter and no namespaces. |
+
+`vpn-failover run` checks its capabilities at start and exits, naming the missing ones, if the
+unit doesn't allow what its driver needs. Root without `CAP_DAC_OVERRIDE` can't read files
+owned by other users, so keep the config, key and webhook files owned by root.
+
+Drop-in examples are in `systemd/examples/`. Install one as
+`/etc/systemd/system/<unit>.d/<name>.conf`, then `systemctl daemon-reload`:
+
+- `gluetun-driver.conf`: for a gluetun instance. Adds the two capabilities, orders the unit
+  after Docker, and gives the docker CLI an empty `/root` (`ProtectHome=tmpfs`).
+- `server-env-file-hook.conf`: makes the directory of the hook's `path` writable. If that
+  directory or file belongs to another user, also allow `CAP_DAC_OVERRIDE`.
+- `state-dir.conf`: for a `state_dir` other than `/var/lib/vpn-failover`. Create the
+  directory first, and add the drop-in to every unit.
+
+`systemd-analyze security` rates the units 2.1 (fetch, alert), 4.7 (daemon) and 5.0 (check,
+rank); the checker's score is the price of making namespaces.
+
 ## Config reference
 
 The config is one JSON file. See `config.example.json` for a full example.
@@ -106,7 +145,8 @@ The config is one JSON file. See `config.example.json` for a full example.
 |---|---|---|---|
 | `provider` | string | `"proton"` | VPN provider. Only `proton` is built in. |
 | `state_dir` | string | `"/var/lib/vpn-failover"` | Where server lists, rankings, checks, state and metrics go. |
-| `servers_url` | string | the provider's | JSON server list to download. Proton: the gluetun-servers list. |
+| `servers_url` | string | the provider's | JSON server list to download. Proton: the gluetun-servers list. HTTPS, or HTTP only as described in Install. |
+| `servers_url_allow_http` | boolean | `false` | Allow plain HTTP to any host for `servers_url`. |
 | `gateway` | string | the provider's (`10.2.0.1`) | In-tunnel address that answers ping and DNS on every server. Used by the checker and as the default check target. |
 | `groups` | object | `{}` | Group name to a filter. A server joins a group if every field in the filter equals the field in the provider's list (e.g. `{"country": "Sweden", "port_forward": true}`). Proton free-tier servers are left out unless the filter says `"free": true`. |
 | `rank_bytes` | integer | `25000000` | Bytes downloaded per server by `rank`. |
@@ -115,7 +155,8 @@ The config is one JSON file. See `config.example.json` for a full example.
 | `check_extra_groups` | list | `[]` | Extra groups the checker tests (for another host's instances). |
 | `check_extra_size` | integer | `10` | How many servers of each extra group to test. |
 | `check_extra_hosts` | list | `[]` | Hostnames the checker tests even if no group has them. Needed for instances with an explicit `servers` list. |
-| `fetch_url` | string | none | Directory URL (`http` or `https`) that `fetch` copies `servers.json`, `ranking.json` and `checks.json` from. Use HTTPS or a trusted network; see Install. |
+| `fetch_url` | string | none | Directory URL that `fetch` copies `servers.json`, `ranking.json` and `checks.json` from. HTTPS, or HTTP to a loopback or private IP address literal; see Install. |
+| `fetch_url_allow_http` | boolean | `false` | Allow plain HTTP to any host for `fetch_url` (e.g. a host name on a network you trust). |
 | `debug_webhook_file` | string | none | File holding the debug webhook URL. No file, no debug posts. |
 | `alert_webhook_file` | string | none | File holding the alert webhook URL. |
 | `webhook_format` | string | `"discord"` | `discord`, `slack` or `json`. |
@@ -314,8 +355,10 @@ loses at most a minute of them.
 
 ## Security
 
-The daemon runs as root and handles a WireGuard key and webhook URLs. Server lists from the
-provider and from `fetch` are validated before use, and secrets are kept out of logs. To report
+The daemon runs as root and handles a WireGuard key and webhook URLs. The systemd units limit
+what it can touch (see [systemd sandbox](#systemd-sandbox)). Server lists from the provider and
+from `fetch` are validated before use, downloads use HTTPS unless they go to a private address,
+and secrets are kept out of logs. Webhook posts can't ping anyone (`@everyone`, roles, users). To report
 a vulnerability, see [SECURITY.md](SECURITY.md). Please don't open a public issue.
 
 ## Contributing

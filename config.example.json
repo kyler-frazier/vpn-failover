@@ -22,6 +22,7 @@
   "check_extra_groups": [],
   "check_extra_hosts": [],
   "fetch_url": null,
+  "fetch_url_allow_http": false,
   "debug_webhook_file": "/etc/vpn-failover/debug.webhook",
   "alert_webhook_file": "/etc/vpn-failover/alert.webhook",
   "webhook_format": "discord",

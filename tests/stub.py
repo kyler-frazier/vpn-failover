@@ -13,7 +13,7 @@ class StubSh:
         self.calls.append(list(args))
         for prefix, rc, out in self.rules:
             if tuple(args[:len(prefix)]) == tuple(prefix):
-                if isinstance(rc, Exception):
+                if isinstance(rc, BaseException):
                     raise rc
                 if check and rc != 0:
                     raise RuntimeError(f"{args} failed")
