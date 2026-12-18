@@ -26,7 +26,10 @@ class GluetunDriver(Driver):
     DEFAULTS = {"container": "gluetun", "iface": "tun0", "control_url": "http://127.0.0.1:8000",
                 "port_forward": True, "switch_timeout_s": 120}
     REQUIRED = ("api_key_file",)
-    RUN_DIR = "/run"  # where the 0600 header file with the API key lives during a PUT
+    # nsenter into the container's netns: SYS_ADMIN (setns) and SYS_PTRACE (the container has
+    # capabilities this process lacks); ping -I inside it: NET_RAW.
+    CAPS = ("CAP_SYS_ADMIN", "CAP_SYS_PTRACE", "CAP_NET_RAW")
+    RUN_DIR = None  # where the 0600 header file with the API key lives during a PUT; None: util.run_dir()
 
     def __init__(self, opts, check):
         super().__init__(opts, check)
@@ -104,7 +107,8 @@ class GluetunDriver(Driver):
         if not key.isprintable():
             raise RuntimeError(f"{self.key_file}: the key must be one line of printable text")
         # mkstemp: a new 0600 file with an unpredictable name, never an existing one
-        fd, hdr = tempfile.mkstemp(prefix=f"vpn-failover-{self.container}-", suffix=".hdr", dir=self.RUN_DIR)
+        fd, hdr = tempfile.mkstemp(prefix=f"vpn-failover-{self.container}-", suffix=".hdr",
+                                   dir=self.RUN_DIR or util.run_dir())
         try:
             with os.fdopen(fd, "w") as f:
                 f.write(f"X-API-Key: {key}\n")

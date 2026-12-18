@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+### Security
+
+- Downloads (`fetch_url`, `servers_url`) use HTTPS. Plain HTTP is allowed only to a loopback or
+  private (RFC 1918) IP address literal, with a warning on each download, or when the new
+  `fetch_url_allow_http` / `servers_url_allow_http` key is `true`. Redirects follow the same rule.
+- The systemd units are sandboxed: read-only file system except the state directory, no home
+  directories, private `/tmp`, no new privileges, restricted socket families, and a capability
+  bounding set per unit. Drop-in examples for the gluetun driver, the `server_env_file` hook and
+  another `state_dir` are in `systemd/examples/`.
+- `run` checks at start that it has the capabilities its driver needs and exits naming the
+  missing ones.
+- Discord posts set `allowed_mentions` to none, and Slack posts escape `&`, `<` and `>`, so a
+  message can't ping anyone.
+- The checker removes what it created if its setup fails part-way (including on Ctrl-C), and
+  removes leftovers of an earlier run (namespace, interface, key files) before it starts.
+
+### Fixed
+
+- `vpn-failover-rank.service` had `OnFailure=` in `[Service]`, where systemd ignores it, so a
+  failed ranking posted no alert. It is in `[Unit]` now.
+- `build.sh` passes ShellCheck.
+
+### Changed
+
+- The gluetun driver writes its short-lived API key header file to the unit's
+  `RuntimeDirectory=` when there is one, else `/run`.
+- CI tests Python 3.9 as well and runs ShellCheck on every shell script.
+
 ## [0.1.0] - 2026-12-17
 
 First public release.
@@ -36,5 +66,6 @@ First public release.
 - Webhook URLs and keys are kept out of logs, and a warning is logged when a secret file is
   readable by group or others.
 
-[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kyler-frazier/vpn-failover/releases/tag/v0.1.0

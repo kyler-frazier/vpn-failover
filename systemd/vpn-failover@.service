@@ -9,5 +9,28 @@ ExecStart=/usr/local/sbin/vpn-failover run %i
 # fail hard: no restart; OnFailure posts an alert and a person starts it again
 Restart=no
 
+# Sandbox. This covers the wg driver; other drivers and hooks need a drop-in, see
+# systemd/examples/ and the README (systemd sandbox). `run` checks its capabilities at start
+# and exits with the missing ones named.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+StateDirectory=vpn-failover
+RuntimeDirectory=vpn-failover-%i
+RuntimeDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
 [Install]
 WantedBy=multi-user.target

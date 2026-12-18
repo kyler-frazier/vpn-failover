@@ -1,6 +1,7 @@
 """The background checker: a throwaway WireGuard tunnel in its own network namespace, used to
 speed-rank servers (`rank`) and to test which servers are ready (`check`)."""
 import fcntl
+import glob
 import ipaddress
 import os
 import tempfile
@@ -38,13 +39,24 @@ class Checker:
         # check (5 min) and rank (monthly) share the namespace: wait for each other
         self.lockf = open(LOCK, "w")
         fcntl.flock(self.lockf, fcntl.LOCK_EX)
-        self.close()
+        try:
+            self.close()  # leftovers of a run that crashed or was killed
+            self._setup()
+        except BaseException:
+            try:
+                self.close()  # whatever this run created before the failing step
+            finally:
+                self.lockf.close()
+            raise
+        return self
+
+    def _setup(self):
         sh = util.sh
         sh("ip", "netns", "add", self.ns)
         sh("ip", "-n", self.ns, "link", "set", "lo", "up")
         sh("ip", "link", "add", self.dev, "type", "wireguard")
         # mkstemp: a new 0600 file with an unpredictable name; removed even if `wg set` fails
-        fd, keyfile = tempfile.mkstemp(prefix=f"vpn-failover-{self.dev}-", suffix=".key", dir=self.RUN_DIR)
+        fd, keyfile = tempfile.mkstemp(prefix=self._key_prefix(), suffix=".key", dir=self.RUN_DIR)
         try:
             with os.fdopen(fd, "w") as f:
                 f.write(self.key + "\n")
@@ -55,11 +67,21 @@ class Checker:
         sh("ip", "-n", self.ns, "addr", "add", self.addr, "dev", self.dev)
         sh("ip", "-n", self.ns, "link", "set", self.dev, "up")
         sh("ip", "-n", self.ns, "route", "add", "default", "dev", self.dev)
-        return self
+
+    def _key_prefix(self):
+        return f"vpn-failover-{self.dev}-"
 
     def close(self):
+        """Remove the namespace, the interface (in case it never moved into the namespace) and
+        key files left by a process that was killed between writing and removing one. Safe to
+        run when none of them exist."""
         util.sh("ip", "netns", "del", self.ns, check=False)
         util.sh("ip", "link", "del", self.dev, check=False)
+        for p in glob.glob(os.path.join(glob.escape(self.RUN_DIR), glob.escape(self._key_prefix()) + "*.key")):
+            try:
+                os.unlink(p)
+            except FileNotFoundError:
+                pass
 
     def __exit__(self, *a):
         self.close()

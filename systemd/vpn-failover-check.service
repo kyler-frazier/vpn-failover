@@ -5,3 +5,25 @@ Description=vpn-failover readiness check of ranked servers
 Type=oneshot
 ExecStart=/usr/local/sbin/vpn-failover check
 TimeoutStartSec=10min
+
+# Sandbox. The checker makes a network namespace and a WireGuard interface: SYS_ADMIN for the
+# mounts `ip netns` makes, NET_ADMIN for the interface, NET_RAW for ping -I. /run must be
+# writable for /run/netns, the checker lock and the short-lived key file.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_ADMIN
+StateDirectory=vpn-failover
+ReadWritePaths=/run
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
