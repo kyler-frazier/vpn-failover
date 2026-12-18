@@ -1,0 +1,7 @@
+[Unit]
+Description=vpn-failover readiness check of ranked servers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpn-failover check
+TimeoutStartSec=10min

@@ -1,0 +1,9 @@
+*.conf
+*.webhook
+local/
+ranked-*.txt
+__pycache__/
+dist/
+build/
+*.egg-info/
+.ruff_cache/

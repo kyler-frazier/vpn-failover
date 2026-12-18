@@ -1,0 +1,110 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. A clear report with a way to reproduce it is
+        the fastest way to a fix.
+
+        **Before you paste anything, remove private keys, API keys, webhook URLs, and your
+        public and server IP addresses.** Replace them with placeholders such as `<key>`,
+        `<webhook>` or `192.0.2.1`. Issues are public.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you submit
+      options:
+        - label: >-
+            I searched [existing issues](https://github.com/kyler-frazier/vpn-failover/issues?q=is%3Aissue)
+            and this hasn't been reported.
+          required: true
+        - label: I'm using the latest release.
+          required: true
+        - label: This report covers a single problem.
+          required: true
+        - label: I removed keys, webhook URLs and IP addresses from everything I pasted below.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem. Include what you expected to happen instead.
+      placeholder: |
+        The daemon stayed on a dead server for 2 minutes.
+        I expected it to switch after trigger_s (5 s).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps and configuration that shows the problem.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `vpn-failover --version`.
+      placeholder: e.g. vpn-failover 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: driver
+    attributes:
+      label: Driver
+      options:
+        - wg
+        - gluetun
+        - other (say which below)
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: VPN provider
+      placeholder: e.g. Proton VPN
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and distribution
+      description: Include the Python version, and the gluetun version if you use that driver.
+      placeholder: e.g. Debian 13, Python 3.13, gluetun v3.40
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Config (redacted)
+      description: >-
+        The relevant part of `config.json`. Paths to key and webhook files are fine; their
+        contents are not.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (redacted)
+      description: >-
+        From `journalctl -u vpn-failover@NAME` (or the check, rank or fetch unit) around the
+        problem. Pasted as text, so no need for backticks.
+      render: text
+  - type: checkboxes
+    id: ai
+    attributes:
+      label: AI assistance
+      description: >-
+        AI tools are welcome, but a person needs to stand behind every report. See
+        [our AI policy](https://github.com/kyler-frazier/vpn-failover/blob/main/CONTRIBUTING.md#using-ai-tools).
+      options:
+        - label: >-
+            If I used AI to help write this, I reviewed and edited it, and I reproduced the problem
+            myself.
+          required: true

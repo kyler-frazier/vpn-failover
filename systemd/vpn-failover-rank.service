@@ -1,0 +1,9 @@
+[Unit]
+Description=vpn-failover: refresh server list and speed-rank it
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpn-failover servers
+ExecStart=/usr/local/sbin/vpn-failover rank
+TimeoutStartSec=2h
+OnFailure=vpn-failover-alert@%n.service

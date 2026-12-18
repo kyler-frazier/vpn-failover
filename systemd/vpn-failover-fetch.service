@@ -1,0 +1,7 @@
+[Unit]
+Description=vpn-failover: copy the checker's results from the host that runs the checker
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpn-failover fetch
+TimeoutStartSec=1min

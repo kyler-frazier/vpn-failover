@@ -1,0 +1,7 @@
+[Unit]
+Description=Alert that %i stopped
+
+[Service]
+Type=oneshot
+# _SYSTEMD_UNIT= picks the program's own last line, not systemd's messages about the unit
+ExecStart=/bin/sh -c '/usr/local/sbin/vpn-failover alert "%i stopped: $(journalctl _SYSTEMD_UNIT=$(systemctl show -p Id --value %i) -n 1 -o cat --no-pager)"'

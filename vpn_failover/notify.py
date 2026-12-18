@@ -1,0 +1,65 @@
+"""Webhook messages. Two channels: `debug` (every switch, rankings) and `alert` (no usable
+server, back up, daemon stopped). Each is a URL in a file (`debug_webhook_file`,
+`alert_webhook_file`). `webhook_format` picks the body:
+
+  discord (default)  {"content": "<tag>**<prefix>**: <text>"}
+  slack              {"text": "<tag>*<prefix>*: <text>"}
+  json               {"kind": "debug|alert", "prefix": "<prefix>", "text": "<text>"}
+"""
+import json
+import subprocess
+import urllib.parse
+
+from . import util
+
+FORMATS = ("discord", "slack", "json")
+MAX_LEN = 1900
+
+
+def body(fmt, kind, prefix, text):
+    tag = "\U0001F534 " if kind == "alert" else ""
+    if fmt == "discord":
+        return {"content": f"{tag}**{prefix}**: {text}"[:MAX_LEN]}
+    if fmt == "slack":
+        return {"text": f"{tag}*{prefix}*: {text}"[:MAX_LEN]}
+    if fmt == "json":
+        return {"kind": kind, "prefix": prefix, "text": text}
+    raise ValueError(f"webhook_format must be one of {FORMATS}, not {fmt!r}")
+
+
+def post(cfg, kind, text):
+    """kind = 'debug' or 'alert'. Logs the text, then posts it if a webhook is set. With
+    `webhook_dns`, the webhook's host is resolved through that DNS server and pinned with curl
+    --resolve (the host's own DNS may ride the tunnel that is down). Never raises.
+
+    The webhook URL is a secret (it is all it takes to post), so it never goes into a log line,
+    not even inside an exception message."""
+    util.log(f"[{kind}] {text}")
+    wfile = cfg.get(f"{kind}_webhook_file")
+    if not wfile:
+        return
+    try:
+        url = util.http_url(util.read_secret(wfile))
+        host = urllib.parse.urlsplit(url).hostname
+        prefix = cfg.get("message_prefix", "vpn-failover")
+        data = json.dumps(body(cfg.get("webhook_format", "discord"), kind, prefix, text))
+        resolve = []
+        dns = cfg.get("webhook_dns")
+        if dns:
+            r = util.sh("dig", "+short", "+time=3", "+tries=1", f"@{dns}", host, "A", check=False)
+            ips = util.ipv4s(r.stdout)
+            if ips:
+                resolve = ["--resolve", f"{host}:443:{ips[0]}"]
+        r = subprocess.run(["curl", "-sf", "-m", "20", "--proto", "=http,https", *resolve,
+                            "-H", "Content-Type: application/json", "-d", data, "--url", url],
+                           capture_output=True, timeout=30)
+        if r.returncode != 0:
+            util.log(f"webhook post failed (curl {r.returncode})")
+    except subprocess.TimeoutExpired:  # its message holds the command line, URL included
+        util.log("webhook post failed: curl timed out")
+    except OSError as e:  # file missing or unreadable, curl missing: names a path, not the URL
+        util.log(f"webhook post failed: {e}")
+    except ValueError as e:  # bad URL or format; these messages don't quote the URL
+        util.log(f"webhook post failed: {wfile}: {e}")
+    except Exception as e:  # posting must never take the daemon down
+        util.log(f"webhook post failed: {type(e).__name__} in {wfile}")

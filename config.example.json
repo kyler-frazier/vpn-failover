@@ -1,0 +1,67 @@
+{
+  "provider": "proton",
+  "state_dir": "/var/lib/vpn-failover",
+  "groups": {
+    "fast-nl": {
+      "country": "Netherlands",
+      "city": "Amsterdam"
+    },
+    "p2p-se": {
+      "country": "Sweden",
+      "city": "Stockholm",
+      "port_forward": true
+    }
+  },
+  "rank_bytes": 25000000,
+  "checker": {
+    "key_file": "/etc/vpn-failover/checker.key",
+    "netns": "vpnchk",
+    "iface": "wgchk"
+  },
+  "checker_stale_s": 900,
+  "check_extra_groups": [],
+  "check_extra_hosts": [],
+  "fetch_url": null,
+  "debug_webhook_file": "/etc/vpn-failover/debug.webhook",
+  "alert_webhook_file": "/etc/vpn-failover/alert.webhook",
+  "webhook_format": "discord",
+  "webhook_dns": null,
+  "message_prefix": "vpn-failover",
+  "instances": [
+    {
+      "name": "exit",
+      "group": "fast-nl",
+      "pool_size": 10,
+      "trigger_s": 5,
+      "readmit_after": 2,
+      "allow_ips_file": null,
+      "driver": {"type": "wg", "iface": "wg0"},
+      "check": {"type": "ping"},
+      "limits": {"max_locations": null, "window_h": 24},
+      "switch_back": {"mode": "daily", "at": "05:00"},
+      "hooks": []
+    },
+    {
+      "name": "torrents",
+      "servers": [
+        "node-xx-01.example.net",
+        "node-xx-02.example.net"
+      ],
+      "trigger_s": 30,
+      "readmit_after": 2,
+      "driver": {
+        "type": "gluetun",
+        "container": "gluetun",
+        "iface": "tun0",
+        "api_key_file": "/etc/vpn-failover/gluetun.apikey"
+      },
+      "check": {"type": "dns"},
+      "limits": {"max_locations": 3, "window_h": 24, "note": "The tracker allows 3 locations per 24 h."},
+      "switch_back": {"mode": "on_recover", "hold_s": 600, "max_per_server_per_day": 2},
+      "hooks": [
+        {"type": "qbittorrent", "url": "http://127.0.0.1:8080"},
+        {"type": "server_env_file", "path": "/opt/stack/vpn-server.env", "var": "SERVER_HOSTNAMES"}
+      ]
+    }
+  ]
+}

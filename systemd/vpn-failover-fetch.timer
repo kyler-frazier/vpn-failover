@@ -1,0 +1,9 @@
+[Unit]
+Description=vpn-failover: fetch checker results every minute (hosts without their own checker)
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target

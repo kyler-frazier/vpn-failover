@@ -1,0 +1,13 @@
+[Unit]
+Description=vpn-failover daemon for instance %i
+After=network-online.target wg-quick@%i.service
+Wants=network-online.target
+OnFailure=vpn-failover-alert@%n.service
+
+[Service]
+ExecStart=/usr/local/sbin/vpn-failover run %i
+# fail hard: no restart; OnFailure posts an alert and a person starts it again
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
