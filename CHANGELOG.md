@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+### Changed
+
+- Fewer routine debug posts: the daily switch-back, and a server or exit IP change found when the
+  daemon starts (as after a reboot), are now only logged. Alerts, failover switches, `on_recover`
+  switch-backs and changes found while running are posted as before.
+
 ## [0.1.1] - 2026-12-17
 
 ### Security
@@ -66,6 +74,7 @@ First public release.
 - Webhook URLs and keys are kept out of logs, and a warning is logged when a secret file is
   readable by group or others.
 
-[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kyler-frazier/vpn-failover/releases/tag/v0.1.0
