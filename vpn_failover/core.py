@@ -169,7 +169,8 @@ class Instance:
         util.log(f"{util.server_label(s)} did not answer after switch")
         return False
 
-    def try_switch(self, reason, only_best=False, target=None):
+    def try_switch(self, reason, only_best=False, target=None, routine=False):
+        """routine: a switch we expect (the daily switch back), logged instead of posted."""
         ranking, checks_ = self.fresh_data()
         if not ranking:
             self.checker_down("missing or older than %d min" % (self.stale // 60))
@@ -190,7 +191,8 @@ class Instance:
             used = len(self.window_ips())
             ex = self.state["history"][-1].get("exit")
             lim = (f", exit {ex}" if ex else "") + (f", {used}/{self.max_ips} locations in {self.window // 3600} h" if self.max_ips else "")
-            self.post("debug", f"{self.inst['name']}: {reason}: {prev} → {util.server_label(s)} ({gap}{lim})")
+            msg = f"{self.inst['name']}: {reason}: {prev} → {util.server_label(s)} ({gap}{lim})"
+            util.log(msg) if routine else self.post("debug", msg)
             if self.no_server_alerted:
                 self.post("alert", f"{self.inst['name']}: back up on {util.server_label(s)}")
                 self.no_server_alerted = False
@@ -231,7 +233,7 @@ class Instance:
             ranks = {s["ip"]: i for i, s in enumerate(rows)}
             if ranks.get(cands[0]["ip"], 99) < ranks.get(cur_ip, 99):
                 self.down_since = None
-                self.try_switch("daily switch back to faster server", only_best=True)
+                self.try_switch("daily switch back to faster server", only_best=True, routine=True)
 
     def sb_block(self, why):
         if why != self.sb_blocked and why:
@@ -288,9 +290,10 @@ class Instance:
                         only_best=True, target=s["ip"])
 
     # -- outside changes --
-    def note_outside_change(self):
+    def note_outside_change(self, at_start=False):
         """Record a server or exit-IP change we didn't make (container restart, interface restart,
-        a reconnect that got a new exit IP), so the location window stays true."""
+        a reconnect that got a new exit IP), so the location window stays true. A change found at
+        startup (after a reboot or restart) is expected, so it is only logged."""
         if self.drv.paused():
             return
         ip = self.drv.current()[1]
@@ -316,7 +319,8 @@ class Instance:
         if last is None:  # first start: nothing changed, just recorded
             return
         lim = f" ({len(self.window_ips())}/{self.max_ips} locations in {self.window // 3600} h)" if self.max_ips else ""
-        self.post("debug", f"{self.inst['name']}: {what}{lim}")
+        msg = f"{self.inst['name']}: {what}{lim}"
+        util.log(msg) if at_start else self.post("debug", msg)
         self.check_cap("an outside change")
 
     # -- metrics --
@@ -362,7 +366,7 @@ class Instance:
     def run(self):
         self.state.setdefault("pings", {"ok": 0, "fail": 0, "since": int(util.now())})
         self.write_metrics()
-        self.note_outside_change()
+        self.note_outside_change(at_start=True)
         self.tick_hooks()
         if self.sb_mode == "daily" and datetime.now().strftime("%H:%M") >= self.sb_at:
             self.state["last_switch_back"] = datetime.now().strftime("%Y-%m-%d")  # no switch at start

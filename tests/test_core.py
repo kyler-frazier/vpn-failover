@@ -285,6 +285,14 @@ class DailyBack(Base):
         i.maybe_switch_back()  # same day: not again
         self.assertEqual(i.drv.sets, ["192.0.2.1"])
 
+    def test_daily_switch_back_is_not_posted(self):
+        i = self.instance()
+        posts = []
+        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+            i.maybe_switch_back()
+        self.assertEqual(i.drv.sets, ["192.0.2.1"])
+        self.assertEqual(posts, [])
+
 
 class Failover(Base):
     def setUp(self):
@@ -357,6 +365,27 @@ class Failover(Base):
         self.assertIn("exit IP changed", posts[0][1])
         self.assertEqual(posts[1][0], "alert")
         self.assertTrue(posts[1][1].endswith("Check the tracker."))
+
+
+class AtStart(Base):
+    def test_change_found_at_start_is_recorded_not_posted(self):
+        self.inst["limits"] = {}
+        i = self.instance()
+        i.drv.ip = "192.0.2.3"
+        posts = []
+        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+            i.note_outside_change(at_start=True)
+        self.assertEqual(posts, [])
+        self.assertEqual(i.state["history"][-1]["ip"], "192.0.2.3")
+
+    def test_change_found_at_start_over_cap_still_alerts(self):
+        self.inst["limits"] = {"max_locations": 1}
+        i = self.instance()
+        i.drv.ip = "192.0.2.3"
+        posts = []
+        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+            i.note_outside_change(at_start=True)
+        self.assertEqual(posts, ["alert"])
 
 
 class Metrics(Base):

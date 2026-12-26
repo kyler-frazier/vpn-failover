@@ -31,7 +31,7 @@ tunnel and point it at another server. vpn-failover does this for you.
 - **Switch-back.** After a failover you are on a slower server. The daemon can move back to a
   better one once a day at a quiet hour (`daily`), or as soon as a better server has been ready
   for a while (`on_recover`).
-- **Messages.** Every switch goes to a debug webhook. Outages, recoveries and a stopped daemon go
+- **Messages.** Switches go to a debug webhook (the expected daily switch-back is only logged). Outages, recoveries and a stopped daemon go
   to an alert webhook. Discord, Slack and plain JSON bodies are built in.
 - **Fails loudly.** If the checker's results are missing or old, the daemon exits with an error
   and no restart. systemd's `OnFailure` then posts an alert.
@@ -200,7 +200,8 @@ The config is one JSON file. See `config.example.json` for a full example.
 A location is the exit IP others see. For drivers that report it (`gluetun`), that is the
 tunnel's public IP, read after each switch and every 60 s, because one server can exit from more
 than one IP. For other drivers it is the server's endpoint IP. A change the daemon did not make
-(a restart, a reconnect with a new exit IP) is recorded and posted. If it takes the window over
+(a restart, a reconnect with a new exit IP) is recorded and posted; one found when the daemon
+starts, as after a reboot, is only logged. If it takes the window over
 the cap, the daemon alerts; it does not undo it.
 
 `switch_back`:
