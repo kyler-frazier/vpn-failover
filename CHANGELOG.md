@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- `post_level` (`all`, `unexpected` or `alerts`) sets what is posted to the webhooks.
+
+### Changed
+
+- The daily switch-back and a change found at startup are posted again by default. For the 0.1.2
+  behaviour, set `"post_level": "unexpected"`.
+
 ## [0.1.2] - 2026-12-26
 
 ### Changed
@@ -74,7 +85,8 @@ First public release.
 - Webhook URLs and keys are kept out of logs, and a warning is logged when a secret file is
   readable by group or others.
 
-[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/kyler-frazier/vpn-failover/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kyler-frazier/vpn-failover/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kyler-frazier/vpn-failover/releases/tag/v0.1.0

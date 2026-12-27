@@ -213,7 +213,7 @@ class Inst:
         self.inst = {"name": "gluetun"}
         self.posts = []
 
-    def post(self, kind, text):
+    def post(self, kind, text, routine=False):
         self.posts.append((kind, text))
 
 

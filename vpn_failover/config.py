@@ -67,6 +67,9 @@ def normalize(raw):
     cfg.setdefault("webhook_format", "discord")
     if cfg["webhook_format"] not in notify.FORMATS:
         raise SystemExit(f"webhook_format must be one of {notify.FORMATS}, not {cfg['webhook_format']!r}")
+    cfg.setdefault("post_level", "all")
+    if cfg["post_level"] not in notify.POST_LEVELS:
+        raise SystemExit(f"post_level must be one of {notify.POST_LEVELS}, not {cfg['post_level']!r}")
     cfg.setdefault("groups", {})
     cfg.setdefault("instances", [])
     cfg["_legacy"] = {}

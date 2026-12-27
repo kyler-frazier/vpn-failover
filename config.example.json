@@ -26,6 +26,7 @@
   "debug_webhook_file": "/etc/vpn-failover/debug.webhook",
   "alert_webhook_file": "/etc/vpn-failover/alert.webhook",
   "webhook_format": "discord",
+  "post_level": "all",
   "webhook_dns": null,
   "message_prefix": "vpn-failover",
   "instances": [

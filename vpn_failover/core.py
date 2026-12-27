@@ -52,8 +52,8 @@ class Instance:
     def save(self):
         util.write_json(self.state_file, self.state)
 
-    def post(self, kind, text):
-        notify.post(self.cfg, kind, text)
+    def post(self, kind, text, routine=False):
+        notify.post(self.cfg, kind, text, routine)
 
     def current(self):
         """(public key, endpoint IP) now; falls back to the last IP we recorded while the
@@ -170,7 +170,7 @@ class Instance:
         return False
 
     def try_switch(self, reason, only_best=False, target=None, routine=False):
-        """routine: a switch we expect (the daily switch back), logged instead of posted."""
+        """routine: a switch we expect (the daily switch back); see `post_level`."""
         ranking, checks_ = self.fresh_data()
         if not ranking:
             self.checker_down("missing or older than %d min" % (self.stale // 60))
@@ -192,7 +192,7 @@ class Instance:
             ex = self.state["history"][-1].get("exit")
             lim = (f", exit {ex}" if ex else "") + (f", {used}/{self.max_ips} locations in {self.window // 3600} h" if self.max_ips else "")
             msg = f"{self.inst['name']}: {reason}: {prev} → {util.server_label(s)} ({gap}{lim})"
-            util.log(msg) if routine else self.post("debug", msg)
+            self.post("debug", msg, routine)
             if self.no_server_alerted:
                 self.post("alert", f"{self.inst['name']}: back up on {util.server_label(s)}")
                 self.no_server_alerted = False
@@ -293,7 +293,7 @@ class Instance:
     def note_outside_change(self, at_start=False):
         """Record a server or exit-IP change we didn't make (container restart, interface restart,
         a reconnect that got a new exit IP), so the location window stays true. A change found at
-        startup (after a reboot or restart) is expected, so it is only logged."""
+        startup (after a reboot or restart) is expected, so it is posted as routine."""
         if self.drv.paused():
             return
         ip = self.drv.current()[1]
@@ -320,7 +320,7 @@ class Instance:
             return
         lim = f" ({len(self.window_ips())}/{self.max_ips} locations in {self.window // 3600} h)" if self.max_ips else ""
         msg = f"{self.inst['name']}: {what}{lim}"
-        util.log(msg) if at_start else self.post("debug", msg)
+        self.post("debug", msg, routine=at_start)
         self.check_cap("an outside change")
 
     # -- metrics --
