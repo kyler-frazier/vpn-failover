@@ -285,13 +285,13 @@ class DailyBack(Base):
         i.maybe_switch_back()  # same day: not again
         self.assertEqual(i.drv.sets, ["192.0.2.1"])
 
-    def test_daily_switch_back_is_not_posted(self):
+    def test_daily_switch_back_is_routine(self):
         i = self.instance()
         posts = []
-        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+        with mock.patch.object(i, "post", lambda kind, text, routine=False: posts.append((kind, routine))):
             i.maybe_switch_back()
         self.assertEqual(i.drv.sets, ["192.0.2.1"])
-        self.assertEqual(posts, [])
+        self.assertEqual(posts, [("debug", True)])
 
 
 class Failover(Base):
@@ -320,7 +320,7 @@ class Failover(Base):
         i = self.instance()
         self.ready()
         posts = []
-        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+        with mock.patch.object(i, "post", lambda kind, text, routine=False: posts.append(kind)):
             self.assertFalse(i.try_switch("test"))
         self.assertEqual(posts, ["alert"])
         self.assertTrue(i.no_server_alerted)
@@ -358,7 +358,7 @@ class Failover(Base):
         self.inst["limits"] = {"max_locations": 1, "note": "Check the tracker."}
         i = self.instance()
         posts = []
-        with mock.patch.object(i, "post", lambda kind, text: posts.append((kind, text))):
+        with mock.patch.object(i, "post", lambda kind, text, routine=False: posts.append((kind, text))):
             i.drv.exits["192.0.2.2"] = "198.51.100.9"
             i.note_outside_change()
         self.assertEqual(posts[0][0], "debug")
@@ -368,14 +368,14 @@ class Failover(Base):
 
 
 class AtStart(Base):
-    def test_change_found_at_start_is_recorded_not_posted(self):
+    def test_change_found_at_start_is_recorded_as_routine(self):
         self.inst["limits"] = {}
         i = self.instance()
         i.drv.ip = "192.0.2.3"
         posts = []
-        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+        with mock.patch.object(i, "post", lambda kind, text, routine=False: posts.append((kind, routine))):
             i.note_outside_change(at_start=True)
-        self.assertEqual(posts, [])
+        self.assertEqual(posts, [("debug", True)])
         self.assertEqual(i.state["history"][-1]["ip"], "192.0.2.3")
 
     def test_change_found_at_start_over_cap_still_alerts(self):
@@ -383,9 +383,9 @@ class AtStart(Base):
         i = self.instance()
         i.drv.ip = "192.0.2.3"
         posts = []
-        with mock.patch.object(i, "post", lambda kind, text: posts.append(kind)):
+        with mock.patch.object(i, "post", lambda kind, text, routine=False: posts.append(kind)):
             i.note_outside_change(at_start=True)
-        self.assertEqual(posts, ["alert"])
+        self.assertEqual(posts, ["debug", "alert"])
 
 
 class Metrics(Base):

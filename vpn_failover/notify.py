@@ -5,6 +5,12 @@ server, back up, daemon stopped). Each is a URL in a file (`debug_webhook_file`,
   discord (default)  {"content": "<tag>**<prefix>**: <text>", "allowed_mentions": {"parse": []}}
   slack              {"text": "<tag>*<prefix>*: <text>"}, with &, < and > escaped
   json               {"kind": "debug|alert", "prefix": "<prefix>", "text": "<text>"}
+
+`post_level` picks how much is posted; every message is logged whatever it says:
+
+  all (default)  everything
+  unexpected     leaves out routine messages: the daily switch back, a change found at startup
+  alerts         alerts only, nothing to the debug webhook
 """
 import json
 import subprocess
@@ -13,6 +19,7 @@ import urllib.parse
 from . import util
 
 FORMATS = ("discord", "slack", "json")
+POST_LEVELS = ("all", "unexpected", "alerts")
 MAX_LEN = 1900
 
 
@@ -34,14 +41,18 @@ def _slack_escape(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def post(cfg, kind, text):
-    """kind = 'debug' or 'alert'. Logs the text, then posts it if a webhook is set. With
+def post(cfg, kind, text, routine=False):
+    """kind = 'debug' or 'alert'. Logs the text, then posts it if a webhook is set and `post_level`
+    lets it through (alerts always are). routine marks a debug message that is expected. With
     `webhook_dns`, the webhook's host is resolved through that DNS server and pinned with curl
     --resolve (the host's own DNS may ride the tunnel that is down). Never raises.
 
     The webhook URL is a secret (it is all it takes to post), so it never goes into a log line,
     not even inside an exception message."""
     util.log(f"[{kind}] {text}")
+    level = cfg.get("post_level", "all")
+    if kind != "alert" and (level == "alerts" or (routine and level == "unexpected")):
+        return
     wfile = cfg.get(f"{kind}_webhook_file")
     if not wfile:
         return

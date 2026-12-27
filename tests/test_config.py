@@ -150,6 +150,11 @@ class Details(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(SystemExit):
                 self.inst(**kw)
 
+    def test_post_level(self):
+        self.assertEqual(config.normalize({})["post_level"], "all")
+        with self.assertRaises(SystemExit):
+            config.normalize({"post_level": "quiet"})
+
     def test_bad_webhook_format(self):
         with self.assertRaises(SystemExit):
             config.normalize({"webhook_format": "irc"})

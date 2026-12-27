@@ -31,7 +31,7 @@ tunnel and point it at another server. vpn-failover does this for you.
 - **Switch-back.** After a failover you are on a slower server. The daemon can move back to a
   better one once a day at a quiet hour (`daily`), or as soon as a better server has been ready
   for a while (`on_recover`).
-- **Messages.** Switches go to a debug webhook (the expected daily switch-back is only logged). Outages, recoveries and a stopped daemon go
+- **Messages.** Every switch goes to a debug webhook (`post_level` turns this down). Outages, recoveries and a stopped daemon go
   to an alert webhook. Discord, Slack and plain JSON bodies are built in.
 - **Fails loudly.** If the checker's results are missing or old, the daemon exits with an error
   and no restart. systemd's `OnFailure` then posts an alert.
@@ -159,6 +159,7 @@ The config is one JSON file. See `config.example.json` for a full example.
 | `fetch_url_allow_http` | boolean | `false` | Allow plain HTTP to any host for `fetch_url` (e.g. a host name on a network you trust). |
 | `debug_webhook_file` | string | none | File holding the debug webhook URL. No file, no debug posts. |
 | `alert_webhook_file` | string | none | File holding the alert webhook URL. |
+| `post_level` | string | `"all"` | What gets posted. `all`: everything. `unexpected`: not the routine messages (daily switch back, change found at startup). `alerts`: alerts only. Alerts are always posted and everything is always logged. |
 | `webhook_format` | string | `"discord"` | `discord`, `slack` or `json`. |
 | `webhook_dns` | string | none | DNS server used to look up the webhook host, so a post still works while the host's own DNS is down with the tunnel. |
 | `message_prefix` | string | `"vpn-failover"` | Shown at the start of each message. |
@@ -200,8 +201,8 @@ The config is one JSON file. See `config.example.json` for a full example.
 A location is the exit IP others see. For drivers that report it (`gluetun`), that is the
 tunnel's public IP, read after each switch and every 60 s, because one server can exit from more
 than one IP. For other drivers it is the server's endpoint IP. A change the daemon did not make
-(a restart, a reconnect with a new exit IP) is recorded and posted; one found when the daemon
-starts, as after a reboot, is only logged. If it takes the window over
+(a restart, a reconnect with a new exit IP) is recorded and posted (as routine if found when the
+daemon starts, as after a reboot; see `post_level`). If it takes the window over
 the cap, the daemon alerts; it does not undo it.
 
 `switch_back`:

@@ -87,6 +87,16 @@ class Post(unittest.TestCase):
         cmd = self.runs[0]
         self.assertEqual(cmd[cmd.index("--resolve") + 1], "hooks.example.com:443:192.0.2.10")
 
+    def test_post_level(self):
+        sent = []
+        for level in ("all", "unexpected", "alerts"):
+            cfg = {"alert_webhook_file": self.hook, "debug_webhook_file": self.hook, "post_level": level}
+            for kind, routine in (("debug", True), ("debug", False), ("alert", False)):
+                self.runs.clear()
+                notify.post(cfg, kind, "x", routine)
+                sent.append(len(self.runs))
+        self.assertEqual(sent, [1, 1, 1, 0, 1, 1, 0, 0, 1])
+
     def test_never_raises(self):
         notify.post({"alert_webhook_file": "/nonexistent/file"}, "alert", "x")
 
